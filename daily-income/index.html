@@ -344,6 +344,10 @@
             <strong>@Forhadontechbot</strong> বট থেকে অ্যাপটি খুলো।
           </div>
 
+          <div class="outside-note" id="stateNote">
+            ব্যালেন্স সরাসরি দেখতে অ্যাপটি বটের /app বোতাম থেকে খুলো, অথবা নিচের আপডেট বোতাম চাপো।
+          </div>
+
           <div class="profile">
             <div class="avatar" id="avatarInitial">?</div>
             <div>
@@ -357,6 +361,8 @@
             <div class="amount" id="balanceAmount">৳০</div>
             <div class="sub">আজকের ইনকাম: <span id="todayIncomeInline">৳০</span></div>
           </div>
+
+          <button class="btn secondary block" id="refreshStateBtn" type="button" style="margin-bottom:12px">🔄 ব্যালেন্স আপডেট করো</button>
 
           <div class="stats">
             <div class="stat">
@@ -562,6 +568,11 @@
         adsWatched: Math.floor(numParam("ads_watched_today")),
         referralLink: params.get("referral_link") || ""
       };
+      /* True only when the bot opened the app with live state in the URL
+         (via the /app button). Opened from the Menu button or a direct
+         link there are no params, so balance shows 0 until refresh. */
+      var hasStateParams = params.has("balance") || params.has("referral_link") ||
+        params.has("today_income") || params.has("ads_watched_today");
 
       /* ---------- Telegram Web App ---------- */
       var tg = (window.Telegram && window.Telegram.WebApp) || null;
@@ -581,6 +592,14 @@
 
         applyTheme();
         if (tg.onEvent) tg.onEvent("themeChanged", applyTheme);
+      }
+
+      /* Referral link fallback: when the bot sent no referral_link param
+         (Menu button / direct link), build it from the Telegram user id so
+         the link shows however the app was opened. In a plain browser there
+         is no user id, so the box keeps its "open from the bot" hint. */
+      if (!state.referralLink && state.userId) {
+        state.referralLink = "https://t.me/Forhadontechbot?start=" + encodeURIComponent(state.userId);
       }
 
       function applyTheme() {
@@ -653,6 +672,7 @@
         if (state.referralLink) box.textContent = state.referralLink;
 
         document.getElementById("outsideNote").classList.toggle("show", !inTelegram);
+        document.getElementById("stateNote").classList.toggle("show", inTelegram && !hasStateParams);
 
         /* withdraw requirements */
         var balOk = state.balance >= MIN_WITHDRAW;
@@ -687,6 +707,16 @@
           document.getElementById("page-" + btn.getAttribute("data-nav")).classList.add("active");
           window.scrollTo(0, 0);
         });
+      });
+
+      /* ---------- refresh balance ----------
+         Asks the bot for a fresh state; the bot replies in chat with a new
+         app button carrying the live numbers in its URL. */
+      document.getElementById("refreshStateBtn").addEventListener("click", function () {
+        haptic();
+        if (sendAction({ action: "get_state" })) {
+          toast("চ্যাটে নতুন অ্যাপ বাটন পাঠানো হয়েছে — ওটাতে চাপ দিয়ে অ্যাপটি আবার খুলো।");
+        }
       });
 
       /* ---------- copy referral link ---------- */
@@ -726,7 +756,7 @@
         btn.addEventListener("click", function () {
           haptic();
           if (sendAction({ action: "task_claim", task: btn.getAttribute("data-claim") })) {
-            toast("দাবি পাঠানো হয়েছে — যাচাই করে ব্যালেন্সে যোগ হবে।");
+            toast("দাবি পাঠানো হয়েছে — যাচাই করে ব্যালেন্সে যোগ হবে। নতুন ব্যালেন্স দেখতে হোমে গিয়ে \"ব্যালেন্স আপডেট করো\" বাটন চাপো।");
           }
         });
       });
@@ -788,7 +818,7 @@
         }
         if (sendAction({ action: "withdraw", method: selectedMethod, account: account, amount: amount })) {
           haptic("success");
-          okEl.textContent = "অনুরোধ পাঠানো হয়েছে! যাচাই করে পেমেন্ট করা হবে।";
+          okEl.textContent = "অনুরোধ পাঠানো হয়েছে! যাচাই করে পেমেন্ট করা হবে। নতুন ব্যালেন্স দেখতে হোমে গিয়ে \"ব্যালেন্স আপডেট করো\" বাটন চাপো।";
         }
       });
 
