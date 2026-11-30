@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Daily Income</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f2f4f7;
+        --section-bg: #ffffff;
+        --secondary-bg: #e9edf2;
+        --text: #17212b;
+        --hint: #707579;
+        --link: #2481cc;
+        --button: #2481cc;
+        --button-text: #ffffff;
+        --destructive: #e53935;
+        --border: rgba(23, 33, 43, 0.09);
+        --ok: #2e9e5b;
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0e1621;
+          --section-bg: #17212b;
+          --secondary-bg: #232e3a;
+          --text: #ffffff;
+          --hint: #7f91a4;
+          --link: #5aa7e8;
+          --button: #2aabee;
+          --button-text: #ffffff;
+          --destructive: #ef5b5b;
+          --border: rgba(255, 255, 255, 0.09);
+          --ok: #4cc38a;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+      }
+      button, input, select { font-family: inherit; }
+      button, [role="button"], select, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+
+      .app {
+        max-width: 480px;
+        margin: 0 auto;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      main {
+        flex: 1;
+        padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+      }
+      .page { display: none; }
+      .page.active { display: block; }
+
+      /* ---------- generic ---------- */
+      .card {
+        background: var(--section-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 1.05rem;
+        font-weight: 600;
+      }
+      .muted { color: var(--hint); font-size: 0.92rem; line-height: 1.55; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: none;
+        border-radius: 12px;
+        background: var(--button);
+        color: var(--button-text);
+        font-size: 1rem;
+        font-weight: 600;
+        padding: 10px 18px;
+        cursor: pointer;
+        text-decoration: none;
+        min-height: 44px;
+      }
+      .btn:active { opacity: 0.85; }
+      .btn.secondary {
+        background: var(--secondary-bg);
+        color: var(--text);
+      }
+      .btn.block { width: 100%; }
+      .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+      .badge {
+        display: inline-block;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: var(--secondary-bg);
+        color: var(--hint);
+      }
+      .badge.soon { background: #f5a62333; color: #d98a06; }
+      @media (prefers-color-scheme: dark) {
+        .badge.soon { color: #f0b64f; }
+      }
+
+      /* ---------- home ---------- */
+      .profile {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .avatar {
+        width: 56px; height: 56px;
+        border-radius: 50%;
+        background: var(--button);
+        color: var(--button-text);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.5rem; font-weight: 700;
+        flex: none;
+      }
+      .profile .name { font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
+      .profile .uid { color: var(--hint); font-size: 0.88rem; }
+
+      .balance-card {
+        background: var(--button);
+        color: var(--button-text);
+        border: none;
+        text-align: left;
+      }
+      .balance-card .label { opacity: 0.85; font-size: 0.95rem; }
+      .balance-card .amount { font-size: 2.1rem; font-weight: 700; line-height: 1.15; margin: 2px 0 4px; }
+      .balance-card .sub { opacity: 0.85; font-size: 0.9rem; }
+
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .stat {
+        background: var(--section-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+      .stat .v { font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+      .stat .k { color: var(--hint); font-size: 0.9rem; margin-top: 2px; }
+
+      .ref-link-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .ref-link-row .link-box {
+        flex: 1;
+        min-width: 0;
+        background: var(--secondary-bg);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 0.9rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+      }
+      .ref-link-row .btn { flex: none; }
+
+      .earn-list { margin: 10px 0 0; padding: 0; list-style: none; }
+      .earn-list li {
+        display: flex; justify-content: space-between; gap: 12px;
+        padding: 9px 0;
+        border-top: 1px solid var(--border);
+        font-size: 0.98rem;
+      }
+      .earn-list li:first-child { border-top: none; }
+      .earn-list .amt { font-weight: 700; white-space: nowrap; }
+
+      .outside-note {
+        display: none;
+        background: #f5a62326;
+        border: 1px solid #f5a62355;
+        color: var(--text);
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-size: 0.92rem;
+        line-height: 1.5;
+        margin-bottom: 12px;
+      }
+      .outside-note.show { display: block; }
+
+      /* ---------- tasks ---------- */
+      .task-head { display: flex; align-items: flex-start; gap: 12px; }
+      .task-icon {
+        width: 44px; height: 44px; flex: none;
+        border-radius: 12px;
+        background: var(--secondary-bg);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .task-icon svg { width: 24px; height: 24px; fill: var(--link); }
+      .task-head .t { font-weight: 600; font-size: 1.02rem; }
+      .task-head .reward { color: var(--ok); font-weight: 700; font-size: 0.95rem; }
+      .task-actions { display: flex; gap: 8px; margin-top: 12px; }
+      .task-actions .btn { flex: 1; }
+
+      /* ---------- withdraw ---------- */
+      .req { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 0.98rem; }
+      .req .mark {
+        width: 26px; height: 26px; flex: none;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.85rem; font-weight: 700;
+        background: var(--secondary-bg); color: var(--hint);
+      }
+      .req.done .mark { background: var(--ok); color: #fff; }
+      .req .have { margin-left: auto; color: var(--hint); font-size: 0.9rem; white-space: nowrap; }
+      .req.done .have { color: var(--ok); font-weight: 600; }
+
+      .methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 14px; }
+      .method {
+        border: 2px solid var(--border);
+        background: var(--section-bg);
+        border-radius: 12px;
+        padding: 12px 6px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 0.98rem;
+        cursor: pointer;
+        min-height: 52px;
+        color: var(--text);
+      }
+      .method small { display: block; font-weight: 500; color: var(--hint); font-size: 0.78rem; margin-top: 2px; }
+      .method.selected { border-color: var(--button); background: var(--secondary-bg); }
+
+      label.field { display: block; font-weight: 600; font-size: 0.95rem; margin: 12px 0 6px; }
+      .input {
+        width: 100%;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 11px 14px;
+        font-size: 1rem;
+        min-height: 48px;
+      }
+      .input:focus { outline: 2px solid var(--button); outline-offset: 0; border-color: transparent; }
+      .form-error { color: var(--destructive); font-size: 0.92rem; min-height: 1.4em; margin-top: 10px; line-height: 1.5; }
+      .form-ok { color: var(--ok); font-size: 0.92rem; margin-top: 10px; line-height: 1.5; }
+
+      /* ---------- ads ---------- */
+      .progress-track {
+        height: 10px;
+        background: var(--secondary-bg);
+        border-radius: 999px;
+        overflow: hidden;
+        margin: 10px 0 6px;
+      }
+      .progress-fill { height: 100%; background: var(--button); border-radius: 999px; transition: width 0.3s ease; }
+      .ads-big { font-size: 1.6rem; font-weight: 700; }
+
+      /* ---------- bottom nav ---------- */
+      nav.bottom {
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        background: var(--section-bg);
+        border-top: 1px solid var(--border);
+        padding-bottom: env(safe-area-inset-bottom);
+        z-index: 20;
+      }
+      nav.bottom .row {
+        max-width: 480px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      nav.bottom button {
+        background: none;
+        border: none;
+        color: var(--hint);
+        padding: 8px 4px 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        min-height: 60px;
+      }
+      nav.bottom button svg { width: 24px; height: 24px; fill: currentColor; }
+      nav.bottom button.active { color: var(--button); }
+
+      /* ---------- toast ---------- */
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(84px + env(safe-area-inset-bottom));
+        transform: translateX(-50%) translateY(16px);
+        background: var(--text);
+        color: var(--bg);
+        padding: 10px 18px;
+        border-radius: 999px;
+        font-size: 0.95rem;
+        font-weight: 500;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+        z-index: 50;
+        max-width: calc(100vw - 32px);
+        text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      @media (prefers-reduced-motion: reduce) {
+        .progress-fill, .toast { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <main>
+        <!-- ================= HOME ================= -->
+        <section class="page active" id="page-home">
+          <div class="outside-note" id="outsideNote">
+            তুমি এখন ব্রাউজারে দেখছো, তাই সব ঘরে ০ দেখাচ্ছে। আসল ব্যালেন্স ও রেফার লিংক পেতে Telegram-এ
+            <strong>@Forhadontechbot</strong> বট থেকে অ্যাপটি খুলো।
+          </div>
+
+          <div class="profile">
+            <div class="avatar" id="avatarInitial">?</div>
+            <div>
+              <div class="name" id="userName">ব্যবহারকারী</div>
+              <div class="uid" id="userIdLine"></div>
+            </div>
+          </div>
+
+          <div class="card balance-card">
+            <div class="label">তোমার ব্যালেন্স</div>
+            <div class="amount" id="balanceAmount">৳০</div>
+            <div class="sub">আজকের ইনকাম: <span id="todayIncomeInline">৳০</span></div>
+          </div>
+
+          <div class="stats">
+            <div class="stat">
+              <div class="v" id="todayIncomeStat">৳০</div>
+              <div class="k">আজকের ইনকাম</div>
+            </div>
+            <div class="stat">
+              <div class="v" id="referralCount">০</div>
+              <div class="k">মোট রেফার</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>তোমার রেফার লিংক</h2>
+            <p class="muted" style="margin:0">এই লিংকটা বন্ধুদের পাঠাও — কেউ জয়েন করলেই তুমি বোনাস পাবে।</p>
+            <div class="ref-link-row">
+              <div class="link-box" id="referralLinkBox">বট থেকে খুললে লিংক এখানে দেখা যাবে</div>
+              <button class="btn" id="copyLinkBtn" type="button">কপি করো</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>কীভাবে আয় করবে</h2>
+            <ul class="earn-list">
+              <li><span>প্রতি রেফারে তুমি পাবে</span><span class="amt">২৫০ টাকা</span></li>
+              <li><span>তোমার লিংকে জয়েন করলে সে পাবে</span><span class="amt">৫০০ টাকা</span></li>
+              <li><span>টেলিগ্রাম চ্যানেলে জয়েন</span><span class="amt">১০০ টাকা</span></li>
+              <li><span>TikTok ফলো</span><span class="amt">১০০ টাকা</span></li>
+              <li><span>প্রতিটা অ্যাড দেখলে</span><span class="amt">২০ টাকা</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ================= TASKS ================= -->
+        <section class="page" id="page-tasks">
+          <div class="card">
+            <div class="task-head">
+              <div class="task-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M21.9 4.6 18.8 19c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.9 8.9-8c.4-.3-.1-.5-.6-.2L7.6 13.2 2.8 11.7c-1-.3-1.1-1 .2-1.6l18.6-7.2c.9-.3 1.6.2 1.3 1.7Z"/></svg>
+              </div>
+              <div>
+                <div class="t">টেলিগ্রাম চ্যানেলে জয়েন করো</div>
+                <div class="reward">+১০০ টাকা</div>
+              </div>
+            </div>
+            <p class="muted">CRYPTO SCANNER BD চ্যানেলে জয়েন করে ফিরে এসে দাবি করো। জয়েন যাচাই করে টাকা ব্যালেন্সে যোগ হবে।</p>
+            <div class="task-actions">
+              <a class="btn secondary" href="https://t.me/CRYPTOSCANNERBD" target="_blank" rel="noopener" data-open="telegram" data-url="https://t.me/CRYPTOSCANNERBD">চ্যানেলে যাও</a>
+              <button class="btn" type="button" data-claim="channel">১০০ টাকা দাবি করো</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="task-head">
+              <div class="task-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M16.6 3c.4 2 1.8 3.6 3.9 3.9v3c-1.5 0-2.9-.5-3.9-1.3v6.6c0 3.4-2.4 5.8-5.6 5.8A5.4 5.4 0 0 1 5.4 15c0-3.2 2.6-5.6 6-5.4v3.1c-1.6-.3-2.9.7-2.9 2.2 0 1.3 1 2.3 2.3 2.3 1.5 0 2.5-1 2.5-2.7V3h3.3Z"/></svg>
+              </div>
+              <div>
+                <div class="t">TikTok-এ ফলো করো</div>
+                <div class="reward">+১০০ টাকা</div>
+              </div>
+            </div>
+            <p class="muted">@cryptoscannerbd অ্যাকাউন্টটা ফলো করে ফিরে এসে দাবি করো। ফলো যাচাই করে টাকা ব্যালেন্সে যোগ হবে।</p>
+            <div class="task-actions">
+              <a class="btn secondary" href="https://www.tiktok.com/@cryptoscannerbd" target="_blank" rel="noopener" data-open="link" data-url="https://www.tiktok.com/@cryptoscannerbd">TikTok-এ যাও</a>
+              <button class="btn" type="button" data-claim="tiktok">১০০ টাকা দাবি করো</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="task-head">
+              <div class="task-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V4a1 1 0 0 1 1-1Zm2 4v2h12V7H6Zm0 4v2h8v-2H6Z"/></svg>
+              </div>
+              <div>
+                <div class="t">চ্যাট গ্রুপে জয়েন করো</div>
+                <div class="reward">+১০০ টাকা</div>
+              </div>
+              <span class="badge soon" style="margin-left:auto">শীঘ্রই আসছে</span>
+            </div>
+            <p class="muted">এই টাস্কটা এখনো চালু হয়নি। গ্রুপের লিংক যোগ হলেই এখানে জয়েন করার অপশন পাবে।</p>
+            <div class="task-actions">
+              <button class="btn" type="button" disabled>শীঘ্রই আসছে</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= WITHDRAW ================= -->
+        <section class="page" id="page-withdraw">
+          <div class="card">
+            <h2>টাকা তোলার শর্ত</h2>
+            <div class="req" id="reqBalance">
+              <span class="mark">!</span>
+              <span>ব্যালেন্স কমপক্ষে ২,৫০০ টাকা</span>
+              <span class="have" id="reqBalanceHave"></span>
+            </div>
+            <div class="req" id="reqReferrals">
+              <span class="mark">!</span>
+              <span>কমপক্ষে ১০টা রেফার</span>
+              <span class="have" id="reqReferralsHave"></span>
+            </div>
+            <p class="muted" style="margin:8px 0 0">দুটো শর্ত পূরণ হলেই উইথড্র অনুরোধ পাঠাতে পারবে। অনুরোধ পাঠালে যাচাই করে তোমার দেওয়া নম্বর/ওয়ালেটে পেমেন্ট করা হবে।</p>
+          </div>
+
+          <div class="card">
+            <h2>উইথড্র করো</h2>
+            <div class="methods" role="radiogroup" aria-label="পেমেন্ট মাধ্যম">
+              <button class="method selected" type="button" data-method="bkash">বিকাশ<small>bKash</small></button>
+              <button class="method" type="button" data-method="nagad">নগদ<small>Nagad</small></button>
+              <button class="method" type="button" data-method="usdt">USDT<small>BSC নেটওয়ার্ক</small></button>
+            </div>
+
+            <label class="field" for="accountInput" id="accountLabel">বিকাশ নম্বর</label>
+            <input class="input" id="accountInput" type="text" inputmode="tel" autocomplete="off" placeholder="01XXXXXXXXX" />
+
+            <label class="field" for="amountInput">টাকার পরিমাণ</label>
+            <input class="input" id="amountInput" type="number" inputmode="numeric" min="2500" step="1" placeholder="২৫০০" />
+
+            <div class="form-error" id="withdrawError" role="alert"></div>
+            <div class="form-ok" id="withdrawOk"></div>
+            <button class="btn block" id="withdrawBtn" type="button" style="margin-top:12px">উইথড্র অনুরোধ পাঠাও</button>
+          </div>
+        </section>
+
+        <!-- ================= ADS ================= -->
+        <section class="page" id="page-ads">
+          <div class="card">
+            <h2>অ্যাড দেখে আয়</h2>
+            <p class="muted" style="margin:0">প্রতিদিন সর্বোচ্চ ২০টা অ্যাড দেখতে পারবে। প্রতিটা অ্যাডের জন্য পাবে <strong>২০ টাকা</strong> — দিনে সর্বোচ্চ ৪০০ টাকা।</p>
+            <div style="margin-top:14px">
+              <span class="ads-big" id="adsProgressText">০ / ২০</span>
+              <span class="muted"> — আজকে দেখা হয়েছে</span>
+              <div class="progress-track"><div class="progress-fill" id="adsProgressFill" style="width:0%"></div></div>
+              <div class="muted" id="adsEarnedText">আজ অ্যাড থেকে আয়: ৳০</div>
+            </div>
+          </div>
+
+          <div class="card" id="adsComingSoon">
+            <h2>অ্যাড সেকশন শীঘ্রই আসছে</h2>
+            <p class="muted" style="margin:0">অ্যাড নেটওয়ার্কের সংযোগ এখনো সম্পূর্ণ হয়নি, তাই এখনই অ্যাড দেখা যাচ্ছে না। চালু হলেই এই পেজ থেকেই অ্যাড দেখে আয় করতে পারবে — ততক্ষণ টাস্ক আর রেফার দিয়ে আয় চালিয়ে যাও।</p>
+          </div>
+
+          <div class="card" id="adsPlayer" hidden>
+            <h2>অ্যাড দেখো</h2>
+            <p class="muted" style="margin:0 0 12px">নিচের বাটনে চাপ দিলে অ্যাড শুরু হবে। পুরোটা দেখলেই ২০ টাকা ব্যালেন্সে যোগ হবে।</p>
+            <button class="btn block" id="watchAdBtn" type="button">অ্যাড দেখো (+২০ টাকা)</button>
+            <div class="form-error" id="adsError" role="alert"></div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom" aria-label="প্রধান মেনু">
+        <div class="row">
+          <button type="button" class="active" data-nav="home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v9h6v-6h2v6h6v-9h3L12 3Z"/></svg>
+            হোম
+          </button>
+          <button type="button" data-nav="tasks">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z M3 5h11V3H3v2Zm0 5h7V8H3v2Z"/></svg>
+            টাস্ক
+          </button>
+          <button type="button" data-nav="withdraw">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7H5a1 1 0 0 1 0-2h14V3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1Zm-4 7.5A1.75 1.75 0 1 1 17 11a1.75 1.75 0 0 1 0 3.5Z"/></svg>
+            উইথড্র
+          </button>
+          <button type="button" data-nav="ads">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm6 4.5v5l4.5-2.5L10 9.5Z"/></svg>
+            অ্যাডস
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      "use strict";
+
+      /* ============================================================
+         Adsgram integration: when the Adsgram platform is approved,
+         paste the block ID here and the Ads page turns on by itself.
+         ============================================================ */
+      var ADSGRAM_BLOCK_ID = "";
+
+      var MIN_WITHDRAW = 2500;
+      var MIN_REFERRALS = 10;
+      var ADS_PER_DAY = 20;
+      var AD_REWARD = 20;
+
+      /* ---------- user state: bot embeds it in the Web App URL ---------- */
+      var params = new URLSearchParams(window.location.search);
+      function numParam(key) {
+        var v = parseFloat(params.get(key));
+        return isFinite(v) && v > 0 ? v : 0;
+      }
+      var state = {
+        userId: params.get("user_id") || "",
+        name: params.get("name") || "",
+        balance: numParam("balance"),
+        todayIncome: numParam("today_income"),
+        referrals: Math.floor(numParam("referrals")),
+        adsWatched: Math.floor(numParam("ads_watched_today")),
+        referralLink: params.get("referral_link") || ""
+      };
+
+      /* ---------- Telegram Web App ---------- */
+      var tg = (window.Telegram && window.Telegram.WebApp) || null;
+      var inTelegram = !!(tg && tg.initData);
+
+      if (tg) {
+        try { tg.ready(); tg.expand(); } catch (e) {}
+
+        /* Fall back to the Telegram profile when the bot sent no name. */
+        var tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (tgUser) {
+          if (!state.name) {
+            state.name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ");
+          }
+          if (!state.userId && tgUser.id) state.userId = String(tgUser.id);
+        }
+
+        applyTheme();
+        if (tg.onEvent) tg.onEvent("themeChanged", applyTheme);
+      }
+
+      function applyTheme() {
+        if (!tg || !tg.themeParams) return;
+        var p = tg.themeParams, root = document.documentElement.style;
+        if (p.bg_color) root.setProperty("--bg", p.bg_color);
+        if (p.secondary_bg_color) root.setProperty("--secondary-bg", p.secondary_bg_color);
+        if (p.section_bg_color) root.setProperty("--section-bg", p.section_bg_color);
+        if (p.text_color) root.setProperty("--text", p.text_color);
+        if (p.hint_color) root.setProperty("--hint", p.hint_color);
+        if (p.link_color) root.setProperty("--link", p.link_color);
+        if (p.button_color) root.setProperty("--button", p.button_color);
+        if (p.button_text_color) root.setProperty("--button-text", p.button_text_color);
+        if (p.destructive_text_color) root.setProperty("--destructive", p.destructive_text_color);
+        if (tg.colorScheme) {
+          root.setProperty("color-scheme", tg.colorScheme);
+          document.documentElement.style.colorScheme = tg.colorScheme;
+        }
+      }
+
+      function haptic(type) {
+        if (tg && tg.HapticFeedback) {
+          try {
+            if (type === "success") tg.HapticFeedback.notificationOccurred("success");
+            else if (type === "error") tg.HapticFeedback.notificationOccurred("error");
+            else tg.HapticFeedback.impactOccurred("light");
+          } catch (e) {}
+        }
+      }
+
+      /* ---------- formatting (Bengali numerals) ---------- */
+      function bn(n) { return Number(n).toLocaleString("bn-BD"); }
+      function money(n) { return "৳" + bn(n); }
+
+      /* ---------- toast ---------- */
+      var toastEl = document.getElementById("toast");
+      var toastTimer = null;
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+      }
+
+      /* ---------- send actions to the bot ---------- */
+      function sendAction(obj) {
+        if (inTelegram) {
+          try {
+            tg.sendData(JSON.stringify(obj));
+            return true;
+          } catch (e) {}
+        }
+        toast("এই কাজটা করতে Telegram-এ @Forhadontechbot বট থেকে অ্যাপটি খুলো।");
+        return false;
+      }
+
+      /* ---------- render state ---------- */
+      function render() {
+        var name = state.name || "ব্যবহারকারী";
+        document.getElementById("userName").textContent = name;
+        document.getElementById("avatarInitial").textContent = name.trim().charAt(0) || "?";
+        document.getElementById("userIdLine").textContent = state.userId ? ("আইডি: " + bn(state.userId)) : "";
+
+        document.getElementById("balanceAmount").textContent = money(state.balance);
+        document.getElementById("todayIncomeInline").textContent = money(state.todayIncome);
+        document.getElementById("todayIncomeStat").textContent = money(state.todayIncome);
+        document.getElementById("referralCount").textContent = bn(state.referrals);
+
+        var box = document.getElementById("referralLinkBox");
+        if (state.referralLink) box.textContent = state.referralLink;
+
+        document.getElementById("outsideNote").classList.toggle("show", !inTelegram);
+
+        /* withdraw requirements */
+        var balOk = state.balance >= MIN_WITHDRAW;
+        var refOk = state.referrals >= MIN_REFERRALS;
+        var reqB = document.getElementById("reqBalance");
+        reqB.classList.toggle("done", balOk);
+        reqB.querySelector(".mark").textContent = balOk ? "✓" : "!";
+        document.getElementById("reqBalanceHave").textContent =
+          "তোমার আছে " + money(state.balance);
+        var reqR = document.getElementById("reqReferrals");
+        reqR.classList.toggle("done", refOk);
+        reqR.querySelector(".mark").textContent = refOk ? "✓" : "!";
+        document.getElementById("reqReferralsHave").textContent =
+          "তোমার আছে " + bn(state.referrals) + "টা";
+
+        /* ads progress */
+        var watched = Math.min(state.adsWatched, ADS_PER_DAY);
+        document.getElementById("adsProgressText").textContent = bn(watched) + " / " + bn(ADS_PER_DAY);
+        document.getElementById("adsProgressFill").style.width = (watched / ADS_PER_DAY * 100) + "%";
+        document.getElementById("adsEarnedText").textContent =
+          "আজ অ্যাড থেকে আয়: " + money(watched * AD_REWARD);
+      }
+      render();
+
+      /* ---------- bottom navigation ---------- */
+      var navButtons = document.querySelectorAll("[data-nav]");
+      navButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          haptic();
+          navButtons.forEach(function (b) { b.classList.toggle("active", b === btn); });
+          document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
+          document.getElementById("page-" + btn.getAttribute("data-nav")).classList.add("active");
+          window.scrollTo(0, 0);
+        });
+      });
+
+      /* ---------- copy referral link ---------- */
+      document.getElementById("copyLinkBtn").addEventListener("click", function () {
+        if (!state.referralLink) {
+          toast("রেফার লিংক পেতে বট থেকে অ্যাপটি খুলো।");
+          return;
+        }
+        function done() { haptic("success"); toast("রেফার লিংক কপি হয়েছে!"); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(state.referralLink).then(done, function () { fallbackCopy(); });
+        } else { fallbackCopy(); }
+        function fallbackCopy() {
+          var ta = document.createElement("textarea");
+          ta.value = state.referralLink;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); }
+          catch (e) { toast("কপি হয়নি — লিংকটা ধরে রেখে কপি করো।"); }
+          document.body.removeChild(ta);
+        }
+      });
+
+      /* ---------- tasks ---------- */
+      document.querySelectorAll("[data-open]").forEach(function (el) {
+        el.addEventListener("click", function (ev) {
+          if (!inTelegram) return; /* normal browser link */
+          ev.preventDefault();
+          var url = el.getAttribute("data-url");
+          haptic();
+          if (el.getAttribute("data-open") === "telegram" && tg.openTelegramLink) tg.openTelegramLink(url);
+          else if (tg.openLink) tg.openLink(url);
+        });
+      });
+      document.querySelectorAll("[data-claim]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          haptic();
+          if (sendAction({ action: "task_claim", task: btn.getAttribute("data-claim") })) {
+            toast("দাবি পাঠানো হয়েছে — যাচাই করে ব্যালেন্সে যোগ হবে।");
+          }
+        });
+      });
+
+      /* ---------- withdraw ---------- */
+      var selectedMethod = "bkash";
+      var methodLabels = {
+        bkash: { label: "বিকাশ নম্বর", placeholder: "01XXXXXXXXX", inputmode: "tel" },
+        nagad: { label: "নগদ নম্বর", placeholder: "01XXXXXXXXX", inputmode: "tel" },
+        usdt: { label: "USDT ওয়ালেট অ্যাড্রেস (BSC)", placeholder: "0x...", inputmode: "text" }
+      };
+      document.querySelectorAll("[data-method]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          haptic();
+          selectedMethod = btn.getAttribute("data-method");
+          document.querySelectorAll("[data-method]").forEach(function (b) {
+            b.classList.toggle("selected", b === btn);
+          });
+          var m = methodLabels[selectedMethod];
+          document.getElementById("accountLabel").textContent = m.label;
+          var input = document.getElementById("accountInput");
+          input.placeholder = m.placeholder;
+          input.setAttribute("inputmode", m.inputmode);
+        });
+      });
+
+      document.getElementById("withdrawBtn").addEventListener("click", function () {
+        var errEl = document.getElementById("withdrawError");
+        var okEl = document.getElementById("withdrawOk");
+        errEl.textContent = ""; okEl.textContent = "";
+        var account = document.getElementById("accountInput").value.trim();
+        var amount = parseFloat(document.getElementById("amountInput").value);
+
+        function fail(msg) { errEl.textContent = msg; haptic("error"); }
+
+        if (state.balance < MIN_WITHDRAW) {
+          return fail("তোমার ব্যালেন্স এখনো ২,৫০০ টাকা হয়নি — আরও " + money(MIN_WITHDRAW - state.balance) + " আয় করতে হবে।");
+        }
+        if (state.referrals < MIN_REFERRALS) {
+          return fail("উইথড্র করতে কমপক্ষে ১০টা রেফার লাগবে — তোমার আছে " + bn(state.referrals) + "টা।");
+        }
+        if (!account) {
+          return fail(selectedMethod === "usdt" ? "তোমার BSC USDT ওয়ালেট অ্যাড্রেসটা লিখো।" : "তোমার নম্বরটা লিখো।");
+        }
+        if (selectedMethod !== "usdt" && !/^01\d{9}$/.test(account)) {
+          return fail("সঠিক ১১ ডিজিটের মোবাইল নম্বর লিখো (01 দিয়ে শুরু)।");
+        }
+        if (selectedMethod === "usdt" && !/^0x[a-fA-F0-9]{40}$/.test(account)) {
+          return fail("সঠিক BSC ওয়ালেট অ্যাড্রেস লিখো (0x দিয়ে শুরু, ৪২ অক্ষর)।");
+        }
+        if (!isFinite(amount) || amount <= 0) {
+          return fail("কত টাকা তুলতে চাও লিখো।");
+        }
+        if (amount < MIN_WITHDRAW) {
+          return fail("সর্বনিম্ন উইথড্র ২,৫০০ টাকা।");
+        }
+        if (amount > state.balance) {
+          return fail("তোমার ব্যালেন্সের চেয়ে বেশি টাকা তোলা যাবে না।");
+        }
+        if (sendAction({ action: "withdraw", method: selectedMethod, account: account, amount: amount })) {
+          haptic("success");
+          okEl.textContent = "অনুরোধ পাঠানো হয়েছে! যাচাই করে পেমেন্ট করা হবে।";
+        }
+      });
+
+      /* ---------- ads ---------- */
+      var adController = null;
+      if (ADSGRAM_BLOCK_ID) {
+        document.getElementById("adsComingSoon").hidden = true;
+        document.getElementById("adsPlayer").hidden = false;
+        var s = document.createElement("script");
+        s.src = "https://sad.adsgram.ai/js/sad.min.js";
+        s.onload = function () {
+          if (window.Adsgram) {
+            try { adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }); } catch (e) {}
+          }
+        };
+        document.head.appendChild(s);
+      }
+      var watchBtn = document.getElementById("watchAdBtn");
+      if (watchBtn) {
+        if (state.adsWatched >= ADS_PER_DAY) {
+          watchBtn.disabled = true;
+          watchBtn.textContent = "আজকের ২০টা অ্যাড দেখা শেষ";
+        }
+        watchBtn.addEventListener("click", function () {
+          var errEl = document.getElementById("adsError");
+          errEl.textContent = "";
+          if (!adController) {
+            errEl.textContent = "অ্যাড এখনো লোড হয়নি — একটু পরে আবার চেষ্টা করো।";
+            return;
+          }
+          haptic();
+          adController.show().then(function () {
+            if (sendAction({ action: "ad_watched" })) {
+              state.adsWatched += 1;
+              render();
+              toast("অ্যাড দেখা হয়েছে! ২০ টাকা যোগের অনুরোধ পাঠানো হয়েছে।");
+              if (state.adsWatched >= ADS_PER_DAY) {
+                watchBtn.disabled = true;
+                watchBtn.textContent = "আজকের ২০টা অ্যাড দেখা শেষ";
+              }
+            }
+          }).catch(function () {
+            errEl.textContent = "অ্যাডটা পুরো দেখা হয়নি, তাই টাকা যোগ হয়নি। আবার চেষ্টা করো।";
+          });
+        });
+      }
+    </script>
+  </body>
+</html>
