@@ -207,6 +207,20 @@
       }
       .outside-note.show { display: block; }
 
+      .warn-note {
+        display: none;
+        background: #e5393522;
+        border: 1px solid var(--destructive);
+        color: var(--text);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        line-height: 1.55;
+        margin-bottom: 12px;
+      }
+      .warn-note.show { display: block; }
+
       /* ---------- tasks ---------- */
       .task-head { display: flex; align-items: flex-start; gap: 12px; }
       .task-icon {
@@ -339,6 +353,10 @@
       <main>
         <!-- ================= HOME ================= -->
         <section class="page active" id="page-home">
+          <div class="warn-note" id="openMethodWarning">
+            ⚠️ এইভাবে খুললে ads/task/withdraw কাজ করবে না — bot-এর নিচের কীবোর্ডের '📱 অ্যাপ খুলুন' বোতাম দিয়ে অ্যাপটি খুলো।
+          </div>
+
           <div class="outside-note" id="outsideNote">
             তুমি এখন ব্রাউজারে দেখছো, তাই সব ঘরে ০ দেখাচ্ছে। আসল ব্যালেন্স ও রেফার লিংক পেতে Telegram-এ
             <strong>@Forhadontechbot</strong> বট থেকে অ্যাপটি খুলো।
@@ -577,7 +595,15 @@
 
       /* ---------- Telegram Web App ---------- */
       var tg = (window.Telegram && window.Telegram.WebApp) || null;
-      var inTelegram = !!(tg && tg.initData);
+      /* Telegram's sendData only reaches the bot when the app is opened
+         from a keyboard button — and that launch leaves initData EMPTY.
+         Launches from an inline button, the Menu button or a direct link
+         fill initData with the user, but sendData silently goes nowhere.
+         So: inside Telegram + empty initData = sendData works; inside
+         Telegram + initData present = it does not. */
+      var inTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown")));
+      var sendDataOK = inTelegram && !tg.initData;
+      var OPEN_METHOD_MSG = "⚠️ এইভাবে খুললে ads/task/withdraw কাজ করবে না — bot-এর নিচের কীবোর্ডের '📱 অ্যাপ খুলুন' বোতাম দিয়ে অ্যাপটি খুলো।";
 
       if (tg) {
         try { tg.ready(); tg.expand(); } catch (e) {}
@@ -642,16 +668,27 @@
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, msg.length > 50 ? 5200 : 2600);
       }
 
-      /* ---------- send actions to the bot ---------- */
+      /* ---------- send actions to the bot ----------
+         Only attempted when sendDataOK (keyboard-button launch). Any
+         other launch would drop the message silently, so the user gets
+         the open-the-right-way instruction instead. A successful
+         sendData closes the app and lands in the bot chat, where the
+         bot posts the confirmation. */
       function sendAction(obj) {
-        if (inTelegram) {
+        if (sendDataOK) {
           try {
             tg.sendData(JSON.stringify(obj));
             return true;
           } catch (e) {}
+          return false;
+        }
+        if (inTelegram) {
+          haptic("error");
+          toast(OPEN_METHOD_MSG);
+          return false;
         }
         toast("এই কাজটা করতে Telegram-এ @Forhadontechbot বট থেকে অ্যাপটি খুলো।");
         return false;
@@ -672,6 +709,7 @@
         var box = document.getElementById("referralLinkBox");
         if (state.referralLink) box.textContent = state.referralLink;
 
+        document.getElementById("openMethodWarning").classList.toggle("show", inTelegram && !sendDataOK);
         document.getElementById("outsideNote").classList.toggle("show", !inTelegram);
         document.getElementById("stateNote").classList.toggle("show", inTelegram && !hasStateParams);
 
@@ -757,7 +795,7 @@
         btn.addEventListener("click", function () {
           haptic();
           if (sendAction({ action: "task_claim", task: btn.getAttribute("data-claim") })) {
-            toast("দাবি পাঠানো হয়েছে — যাচাই হয়ে গেলেই টাকাটা ব্যালেন্সে যোগ হবে। নতুন ব্যালেন্স দেখতে হোমে গিয়ে \"ব্যালেন্স আপডেট করো\" বাটন চাপো।");
+            toast("দাবি পাঠানো হয়েছে — bot চ্যাটে নিশ্চিতকরণ দেখো।");
           }
         });
       });
@@ -785,6 +823,7 @@
       });
 
       document.getElementById("withdrawBtn").addEventListener("click", function () {
+        if (inTelegram && !sendDataOK) { haptic("error"); toast(OPEN_METHOD_MSG); return; }
         var errEl = document.getElementById("withdrawError");
         var okEl = document.getElementById("withdrawOk");
         errEl.textContent = ""; okEl.textContent = "";
@@ -819,7 +858,7 @@
         }
         if (sendAction({ action: "withdraw", method: selectedMethod, account: account, amount: amount })) {
           haptic("success");
-          okEl.textContent = "অনুরোধ পাঠানো হয়েছে! যাচাই করে পেমেন্ট করা হবে। নতুন ব্যালেন্স দেখতে হোমে গিয়ে \"ব্যালেন্স আপডেট করো\" বাটন চাপো।";
+          okEl.textContent = "অনুরোধ পাঠানো হয়েছে! bot চ্যাটে নিশ্চিতকরণ দেখো — যাচাই করে পেমেন্ট করা হবে।";
         }
       });
 
@@ -846,6 +885,11 @@
           watchBtn.textContent = "আজকের ২০টা অ্যাড দেখা শেষ";
         }
         watchBtn.addEventListener("click", function () {
+          if (inTelegram && !sendDataOK) {
+            haptic("error");
+            toast(OPEN_METHOD_MSG);
+            return;
+          }
           var errEl = document.getElementById("adsError");
           errEl.textContent = "";
           if (!adController) {
@@ -861,7 +905,7 @@
               state.balance += AD_REWARD;
               state.todayIncome += AD_REWARD;
               render();
-              toast("অ্যাড দেখা হয়েছে! ২০ টাকা ব্যালেন্সে যোগ হয়েছে।");
+              toast("অ্যাড দেখা হয়েছে! ২০ টাকা যোগ হয়েছে — bot চ্যাটে নিশ্চিতকরণ দেখো।");
             }
             if (state.adsWatched >= ADS_PER_DAY) {
               watchBtn.disabled = true;
