@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <title>Daily Income</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -495,7 +496,7 @@
 
           <div class="card" id="adsComingSoon">
             <h2>অ্যাড সেকশন শীঘ্রই আসছে</h2>
-            <p class="muted" style="margin:0">অ্যাড নেটওয়ার্কের সংযোগ এখনো সম্পূর্ণ হয়নি, তাই এখনই অ্যাড দেখা যাচ্ছে না। চালু হলেই এই পেজ থেকেই অ্যাড দেখে আয় করতে পারবে — ততক্ষণ টাস্ক আর রেফার দিয়ে আয় চালিয়ে যাও।</p>
+            <p class="muted" style="margin:0">অ্যাড দেখতে হলে Telegram-এ <strong>@Forhadontechbot</strong> বট থেকে অ্যাপটি খুলতে হবে — ব্রাউজারে অ্যাড চলবে না। Telegram থেকে খুলেও অ্যাড না এলে একটু পরে আবার চেষ্টা করো; ততক্ষণ টাস্ক আর রেফার দিয়ে আয় চালিয়ে যাও।</p>
           </div>
 
           <div class="card" id="adsPlayer" hidden>
@@ -535,10 +536,11 @@
       "use strict";
 
       /* ============================================================
-         Adsgram integration: when the Adsgram platform is approved,
-         paste the block ID here and the Ads page turns on by itself.
+         Adsgram integration: block ID 62838 (Reward ad block).
+         The SDK is loaded in <head>; the Ads page turns on when the
+         SDK is available and the app is opened inside Telegram.
          ============================================================ */
-      var ADSGRAM_BLOCK_ID = "";
+      var ADSGRAM_BLOCK_ID = "62838";
 
       var MIN_WITHDRAW = 2500;
       var MIN_REFERRALS = 10;
@@ -790,19 +792,21 @@
         }
       });
 
-      /* ---------- ads ---------- */
+      /* ---------- ads ----------
+         The Adsgram SDK loads from <head>. The player turns on only
+         when the SDK is present AND the app runs inside Telegram;
+         otherwise the coming-soon card stays visible. */
       var adController = null;
-      if (ADSGRAM_BLOCK_ID) {
+      var adsReady = false;
+      if (ADSGRAM_BLOCK_ID && inTelegram && window.Adsgram) {
+        try {
+          adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+          adsReady = !!adController;
+        } catch (e) { adController = null; }
+      }
+      if (adsReady) {
         document.getElementById("adsComingSoon").hidden = true;
         document.getElementById("adsPlayer").hidden = false;
-        var s = document.createElement("script");
-        s.src = "https://sad.adsgram.ai/js/sad.min.js";
-        s.onload = function () {
-          if (window.Adsgram) {
-            try { adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }); } catch (e) {}
-          }
-        };
-        document.head.appendChild(s);
       }
       var watchBtn = document.getElementById("watchAdBtn");
       if (watchBtn) {
@@ -818,18 +822,25 @@
             return;
           }
           haptic();
+          watchBtn.disabled = true;
+          watchBtn.textContent = "অ্যাড চলছে…";
           adController.show().then(function () {
             if (sendAction({ action: "ad_watched" })) {
               state.adsWatched += 1;
               render();
               toast("অ্যাড দেখা হয়েছে! ২০ টাকা যোগের অনুরোধ পাঠানো হয়েছে।");
-              if (state.adsWatched >= ADS_PER_DAY) {
-                watchBtn.disabled = true;
-                watchBtn.textContent = "আজকের ২০টা অ্যাড দেখা শেষ";
-              }
+            }
+            if (state.adsWatched >= ADS_PER_DAY) {
+              watchBtn.disabled = true;
+              watchBtn.textContent = "আজকের ২০টা অ্যাড দেখা শেষ";
+            } else {
+              watchBtn.disabled = false;
+              watchBtn.textContent = "অ্যাড দেখো (+২০ টাকা)";
             }
           }).catch(function () {
             errEl.textContent = "অ্যাডটা পুরো দেখা হয়নি, তাই টাকা যোগ হয়নি। আবার চেষ্টা করো।";
+            watchBtn.disabled = false;
+            watchBtn.textContent = "অ্যাড দেখো (+২০ টাকা)";
           });
         });
       }
