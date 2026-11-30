@@ -520,8 +520,8 @@
           </div>
 
           <div class="card" id="adsComingSoon">
-            <h2>অ্যাড সেকশন শীঘ্রই আসছে</h2>
-            <p class="muted" style="margin:0">অ্যাড দেখতে হলে Telegram-এ <strong>@Forhadontechbot</strong> বট থেকে অ্যাপটি খুলতে হবে — ব্রাউজারে অ্যাড চলবে না। Telegram থেকে খুলেও অ্যাড না এলে একটু পরে আবার চেষ্টা করো; ততক্ষণ টাস্ক আর রেফার দিয়ে আয় চালিয়ে যাও।</p>
+            <h2 id="adsStatusTitle">অ্যাড লোড হচ্ছে…</h2>
+            <p class="muted" id="adsStatusText" style="margin:0">একটু অপেক্ষা করো, অ্যাড তৈরি হচ্ছে।</p>
           </div>
 
           <div class="card" id="adsPlayer" hidden>
@@ -745,6 +745,11 @@
           document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
           document.getElementById("page-" + btn.getAttribute("data-nav")).classList.add("active");
           window.scrollTo(0, 0);
+          /* Lazy Adsgram init: opening the Ads page retries the SDK
+             load / init if it has not succeeded yet. */
+          if (btn.getAttribute("data-nav") === "ads" && typeof startAdsRetry === "function") {
+            startAdsRetry();
+          }
         });
       });
 
@@ -863,21 +868,93 @@
       });
 
       /* ---------- ads ----------
-         The Adsgram SDK loads from <head>. The player turns on only
-         when the SDK is present AND the app runs inside Telegram;
-         otherwise the coming-soon card stays visible. */
+         The Adsgram SDK loads from <head>, but it can arrive AFTER this
+         script runs, so a single init attempt used to leave the Ads page
+         stuck on "coming soon" forever. Instead, init is retried: poll
+         every 500ms for up to ~6 seconds until window.Adsgram appears,
+         and retry again whenever the Ads page is opened (lazy init) or
+         the Watch Ad button is tapped without a controller. The status
+         card on the Ads page reports which stage we are in. */
       var adController = null;
       var adsReady = false;
-      if (ADSGRAM_BLOCK_ID && inTelegram && window.Adsgram) {
-        try {
-          adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
-          adsReady = !!adController;
-        } catch (e) { adController = null; }
+      var adsRetryTimer = null;
+      var lastAdsError = "";
+
+      function setAdsStatus(mode, detail) {
+        var title = document.getElementById("adsStatusTitle");
+        var text = document.getElementById("adsStatusText");
+        if (!title || !text) return;
+        if (mode === "loading") {
+          title.textContent = "অ্যাড লোড হচ্ছে…";
+          text.textContent = "একটু অপেক্ষা করো, অ্যাড তৈরি হচ্ছে।";
+        } else if (mode === "failed") {
+          title.textContent = "অ্যাড লোড হয়নি";
+          text.textContent = "অ্যাড লোড হয়নি — ইন্টারনেট চেক করে অ্যাপটি বন্ধ করে আবার খুলো";
+        } else if (mode === "error") {
+          title.textContent = "অ্যাড চালু করা যায়নি";
+          text.textContent = detail ? ("কারণ: " + detail) : "একটু পরে আবার চেষ্টা করো।";
+        } else if (mode === "outside") {
+          title.textContent = "Telegram থেকে খুলতে হবে";
+          text.textContent = "Telegram-এ bot থেকে খুললে ads দেখতে পাবে।";
+        }
       }
-      if (adsReady) {
+
+      function showAdsPlayer() {
         document.getElementById("adsComingSoon").hidden = true;
         document.getElementById("adsPlayer").hidden = false;
       }
+
+      /* One init attempt. Returns true once the player is ready. */
+      function tryInitAdsgram() {
+        if (adsReady) return true;
+        if (!ADSGRAM_BLOCK_ID || !inTelegram) return false;
+        if (!window.Adsgram) return false; /* SDK still on its way */
+        try {
+          adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID });
+          if (adController) {
+            adsReady = true;
+            lastAdsError = "";
+            showAdsPlayer();
+            return true;
+          }
+          lastAdsError = "Adsgram চালু করা যায়নি (খালি ফলাফল)";
+        } catch (e) {
+          adController = null;
+          lastAdsError = (e && e.message) ? e.message : String(e);
+        }
+        return false;
+      }
+
+      /* Poll for the SDK / a successful init for up to ~6 seconds.
+         Safe to call again later (Ads page open, Watch Ad tap): it
+         restarts the wait if the previous one already gave up. */
+      function startAdsRetry() {
+        if (adsReady) return;
+        if (!inTelegram) { setAdsStatus("outside"); return; }
+        if (tryInitAdsgram()) return;
+        if (adsRetryTimer) return; /* a wait is already running */
+        setAdsStatus("loading");
+        var waited = 0;
+        adsRetryTimer = setInterval(function () {
+          waited += 500;
+          if (tryInitAdsgram()) {
+            clearInterval(adsRetryTimer);
+            adsRetryTimer = null;
+            return;
+          }
+          if (waited >= 6000) {
+            clearInterval(adsRetryTimer);
+            adsRetryTimer = null;
+            if (adsReady) return;
+            if (lastAdsError) setAdsStatus("error", lastAdsError);
+            else if (!window.Adsgram) setAdsStatus("failed");
+            else setAdsStatus("error", "Adsgram চালু করা যায়নি");
+          }
+        }, 500);
+      }
+
+      if (!inTelegram) setAdsStatus("outside");
+      startAdsRetry();
       var watchBtn = document.getElementById("watchAdBtn");
       if (watchBtn) {
         if (state.adsWatched >= ADS_PER_DAY) {
@@ -894,6 +971,7 @@
           errEl.textContent = "";
           if (!adController) {
             errEl.textContent = "অ্যাড এখনো লোড হয়নি — একটু পরে আবার চেষ্টা করো।";
+            startAdsRetry();
             return;
           }
           haptic();
