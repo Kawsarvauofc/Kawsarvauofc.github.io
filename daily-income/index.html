@@ -377,11 +377,12 @@
 
           <div class="card">
             <h2>তোমার রেফার লিংক</h2>
-            <p class="muted" style="margin:0">এই লিংকটা বন্ধুদের পাঠাও — কেউ জয়েন করলেই তুমি বোনাস পাবে।</p>
+            <p class="muted" style="margin:0">এই লিংকটা বন্ধুদের পাঠাও।</p>
             <div class="ref-link-row">
               <div class="link-box" id="referralLinkBox">বট থেকে খুললে লিংক এখানে দেখা যাবে</div>
               <button class="btn" id="copyLinkBtn" type="button">কপি করো</button>
             </div>
+            <p class="muted" style="margin:10px 0 0">তোমার লিংকে জয়েন করা বন্ধু চ্যানেলে জয়েন করলেই তুমি ২৫০ টাকা আর সে ৫০০ টাকা বোনাস পাবে — শুধু লিংকে জয়েন করলে বোনাস মিলবে না।</p>
           </div>
 
           <div class="card">
@@ -756,7 +757,7 @@
         btn.addEventListener("click", function () {
           haptic();
           if (sendAction({ action: "task_claim", task: btn.getAttribute("data-claim") })) {
-            toast("দাবি পাঠানো হয়েছে — যাচাই করে ব্যালেন্সে যোগ হবে। নতুন ব্যালেন্স দেখতে হোমে গিয়ে \"ব্যালেন্স আপডেট করো\" বাটন চাপো।");
+            toast("দাবি পাঠানো হয়েছে — যাচাই হয়ে গেলেই টাকাটা ব্যালেন্সে যোগ হবে। নতুন ব্যালেন্স দেখতে হোমে গিয়ে \"ব্যালেন্স আপডেট করো\" বাটন চাপো।");
           }
         });
       });
@@ -857,8 +858,10 @@
           adController.show().then(function () {
             if (sendAction({ action: "ad_watched" })) {
               state.adsWatched += 1;
+              state.balance += AD_REWARD;
+              state.todayIncome += AD_REWARD;
               render();
-              toast("অ্যাড দেখা হয়েছে! ২০ টাকা যোগের অনুরোধ পাঠানো হয়েছে।");
+              toast("অ্যাড দেখা হয়েছে! ২০ টাকা ব্যালেন্সে যোগ হয়েছে।");
             }
             if (state.adsWatched >= ADS_PER_DAY) {
               watchBtn.disabled = true;
