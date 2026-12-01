@@ -207,20 +207,6 @@
       }
       .outside-note.show { display: block; }
 
-      .warn-note {
-        display: none;
-        background: #e5393522;
-        border: 1px solid var(--destructive);
-        color: var(--text);
-        border-radius: 12px;
-        padding: 12px 14px;
-        font-size: 0.95rem;
-        font-weight: 600;
-        line-height: 1.55;
-        margin-bottom: 12px;
-      }
-      .warn-note.show { display: block; }
-
       /* ---------- tasks ---------- */
       .task-head { display: flex; align-items: flex-start; gap: 12px; }
       .task-icon {
@@ -353,8 +339,8 @@
       <main>
         <!-- ================= HOME ================= -->
         <section class="page active" id="page-home">
-          <div class="warn-note" id="openMethodWarning">
-            ⚠️ এইভাবে খুললে ads/task/withdraw কাজ করবে না — bot-এর নিচের কীবোর্ডের '📱 অ্যাপ খুলুন' বোতাম দিয়ে অ্যাপটি খুলো।
+          <div class="outside-note" id="openMethodWarning">
+            ℹ️ এইভাবে খুললে কাজগুলো বোতাম চাপলেই bot চ্যাটে গিয়ে শেষ হবে — বোতামগুলো সব চালু আছে, নিশ্চিন্তে ব্যবহার করো।
           </div>
 
           <div class="outside-note" id="outsideNote">
@@ -596,14 +582,27 @@
       /* ---------- Telegram Web App ---------- */
       var tg = (window.Telegram && window.Telegram.WebApp) || null;
       /* Telegram's sendData only reaches the bot when the app is opened
-         from a keyboard button — and that launch leaves initData EMPTY.
-         Launches from an inline button, the Menu button or a direct link
-         fill initData with the user, but sendData silently goes nowhere.
-         So: inside Telegram + empty initData = sendData works; inside
-         Telegram + initData present = it does not. */
+         from a keyboard button. That launch used to leave initData EMPTY,
+         but the bot now embeds the launch info in the app URL itself
+         (tgWebAppData etc., read by the Adsgram SDK) together with a
+         launch=keyboard marker — so initData may be present on a real
+         keyboard launch too. The launch param is therefore the deciding
+         signal: launch=keyboard means sendData works even when initData
+         is filled. Without it, the old rule applies: launches from an
+         inline button, the Menu button or a direct link fill initData,
+         but sendData silently goes nowhere.
+         The tgWebAppData / tgWebAppPlatform / tgWebAppVersion /
+         tgWebAppThemeParams params are only read by the Adsgram SDK;
+         the app itself never touches them. */
+      var launchedViaKeyboard = params.get("launch") === "keyboard";
       var inTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== "unknown")));
-      var sendDataOK = inTelegram && !tg.initData;
-      var OPEN_METHOD_MSG = "⚠️ এইভাবে খুললে ads/task/withdraw কাজ করবে না — bot-এর নিচের কীবোর্ডের '📱 অ্যাপ খুলুন' বোতাম দিয়ে অ্যাপটি খুলো।";
+      var sendDataOK = inTelegram && (launchedViaKeyboard || !tg.initData);
+      /* When sendData does not work (Menu / inline / direct-link launch),
+         actions are NOT blocked: they are handed to the bot through a
+         deep link instead — openTelegramLink("https://t.me/Forhadontechbot?start=<payload>")
+         opens the bot chat and the bot finishes the job from the /start
+         payload. So the app works however it was opened. */
+      var BOT_DEEP_LINK_BASE = "https://t.me/Forhadontechbot?start=";
 
       if (tg) {
         try { tg.ready(); tg.expand(); } catch (e) {}
@@ -672,11 +671,37 @@
       }
 
       /* ---------- send actions to the bot ----------
-         Only attempted when sendDataOK (keyboard-button launch). Any
-         other launch would drop the message silently, so the user gets
-         the open-the-right-way instruction instead. A successful
-         sendData closes the app and lands in the bot chat, where the
-         bot posts the confirmation. */
+         Keyboard-button launch (sendDataOK): sendData carries the
+         action; a successful sendData closes the app and lands in the
+         bot chat, where the bot posts the confirmation.
+         Any other Telegram launch: sendData would drop the message
+         silently, so the action goes through a bot deep link instead —
+         the bot chat opens with a /start payload and the bot finishes
+         the job there. Outside Telegram there is no bot to reach. */
+      function botStartPayload(obj) {
+        if (obj.action === "get_state") return "st";
+        if (obj.action === "ad_watched") return "ad";
+        if (obj.action === "task_claim") {
+          if (obj.task === "channel") return "ch";
+          if (obj.task === "tiktok") return "tt";
+          return null;
+        }
+        if (obj.action === "withdraw") {
+          return "wd_" + String(obj.method).toLowerCase() + "_" + obj.account + "_" + obj.amount;
+        }
+        return null;
+      }
+
+      function openBotDeepLink(payload) {
+        if (tg && tg.openTelegramLink) {
+          try {
+            tg.openTelegramLink(BOT_DEEP_LINK_BASE + encodeURIComponent(payload));
+            return true;
+          } catch (e) {}
+        }
+        return false;
+      }
+
       function sendAction(obj) {
         if (sendDataOK) {
           try {
@@ -686,8 +711,10 @@
           return false;
         }
         if (inTelegram) {
+          var payload = botStartPayload(obj);
+          if (payload && openBotDeepLink(payload)) return true;
           haptic("error");
-          toast(OPEN_METHOD_MSG);
+          toast("bot চ্যাটে যাওয়া যাচ্ছে না — একটু পরে আবার চেষ্টা করো।");
           return false;
         }
         toast("এই কাজটা করতে Telegram-এ @Forhadontechbot বট থেকে অ্যাপটি খুলো।");
@@ -828,7 +855,6 @@
       });
 
       document.getElementById("withdrawBtn").addEventListener("click", function () {
-        if (inTelegram && !sendDataOK) { haptic("error"); toast(OPEN_METHOD_MSG); return; }
         var errEl = document.getElementById("withdrawError");
         var okEl = document.getElementById("withdrawOk");
         errEl.textContent = ""; okEl.textContent = "";
@@ -854,6 +880,9 @@
         }
         if (!isFinite(amount) || amount <= 0) {
           return fail("কত টাকা তুলতে চাও লিখো।");
+        }
+        if (amount !== Math.floor(amount)) {
+          return fail("টাকার পরিমাণ পুরো সংখ্যায় লিখো (ভগ্নাংশ নয়)।");
         }
         if (amount < MIN_WITHDRAW) {
           return fail("সর্বনিম্ন উইথড্র ২,৫০০ টাকা।");
@@ -962,11 +991,6 @@
           watchBtn.textContent = "আজকের ২০টা অ্যাড দেখা শেষ";
         }
         watchBtn.addEventListener("click", function () {
-          if (inTelegram && !sendDataOK) {
-            haptic("error");
-            toast(OPEN_METHOD_MSG);
-            return;
-          }
           var errEl = document.getElementById("adsError");
           errEl.textContent = "";
           if (!adController) {
